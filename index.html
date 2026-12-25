@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inverse sticky demo</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      max-width: 1080px;
+      margin: 40px auto;
+      padding: 0 20px;
+      font: 15px/1.5 system-ui, sans-serif;
+      color: #24292f;
+      background: #fff;
+    }
+    h1 { font-size: 24px; font-weight: 650; margin: 0 0 8px; }
+    p { margin: 0 0 16px; }
+    h2 { font-size: 16px; margin: 0 0 6px; }
+    code, output, .numbers { font: 13px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { background: #f3f5f7; border-radius: 4px; padding: 2px 4px; }
+    .controls { display: grid; gap: 12px; margin: 24px 0; }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+    button, input { font: inherit; }
+    button {
+      background: #fff;
+      border: 1px solid #aeb8c1;
+      border-radius: 5px;
+      padding: 5px 12px;
+      cursor: pointer;
+    }
+    button:hover { background: #f3f5f7; }
+    label { cursor: pointer; }
+    input[type=checkbox] { accent-color: #2563eb; }
+    input[type=range] { width: 100%; margin: 6px 0; accent-color: #2563eb; }
+    .range-label { display: flex; justify-content: space-between; gap: 12px; }
+    .range-summary { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 13px; }
+    .range-summary strong { font-weight: 650; }
+    .overview {
+      position: relative;
+      height: 28px;
+      background: repeating-linear-gradient(135deg, #f8fafc 0 6px, #e7ebef 6px 8px);
+      border: 1px solid #cbd5df;
+    }
+    .mounted-range, .visible-range { position: absolute; top: 0; bottom: 0; }
+    .mounted-range { background: #cce4fb; }
+    .visible-range { border: 2px solid #1555a0; background: #1555a022; }
+    .legend { display: flex; gap: 20px; flex-wrap: wrap; font-size: 12px; color: #4a5564; }
+    .swatch { display: inline-block; vertical-align: middle; width: 14px; height: 12px; margin-right: 5px; }
+    .swatch.mounted { background: #cce4fb; }
+    .swatch.viewport-frame { border: 2px solid #1555a0; background: #1555a022; }
+    .swatch.blank { background: repeating-linear-gradient(135deg, #f8fafc 0 4px, #e7ebef 4px 6px); border: 1px solid #cbd5df; }
+    .panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 20px; }
+    .css-rule {
+      display: block;
+      white-space: pre-wrap;
+      min-height: 60px;
+      margin: 0 0 8px;
+      padding: 8px;
+      font-size: 13px;
+    }
+    .viewport {
+      position: relative;
+      height: 320px;
+      overflow-y: scroll;
+      overflow-anchor: none;
+      scrollbar-gutter: stable;
+      outline: 2px solid #1555a0;
+      outline-offset: -2px;
+    }
+    .viewport:focus-visible { outline: 2px solid #2563eb; }
+    .track {
+      position: relative;
+      height: 4000px;
+      background: repeating-linear-gradient(135deg, #f8fafc 0 7px, #e7ebef 7px 9px);
+    }
+    .rows { position: relative; }
+    .ordinary .rows { position: sticky; top: 0; }
+    .inverse .rows { position: sticky; inset-block: var(--inset); }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 40px;
+      padding: 0 12px;
+      background: #e5f1fc;
+      border-bottom: 1px solid #bad6ee;
+      color: #17466f;
+      font: 13px ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+    .row:first-child { border-top: 2px solid #3b82c4; }
+    .row:last-child { border-bottom: 2px solid #3b82c4; }
+    .edge { color: #416682; font: 11px system-ui, sans-serif; }
+    .status { padding: 10px 0 0; font-size: 13px; }
+    .status strong { display: block; min-height: 20px; }
+    .status strong[data-blank=true] { color: #a63d22; }
+    .status strong[data-stuck=true] { color: #08613b; }
+    .numbers { color: #46505e; font-size: 12px; }
+    .explanation { color: #46505e; font-size: 13px; margin-top: 22px; }
+    @media (max-width: 560px) { body { margin: 20px auto; } }
+  </style>
+</head>
+<body>
+  <h1>Inverse sticky</h1>
+  <p>All three lists have the same scroll position and mounted rows. Scroll any list or drag the slider. Rendering is frozen initially so you can see exactly what CSS does while JavaScript is behind.</p>
+
+  <div class="controls">
+    <div class="actions">
+      <label><input id="freeze" type="checkbox" checked> Freeze rendering</label>
+      <button id="render" type="button">Render at current position</button>
+    </div>
+    <div>
+      <label class="range-label" for="scroll-position">
+        <span>Scroll position</span>
+        <output id="scroll-value" for="scroll-position"></output>
+      </label>
+      <input id="scroll-position" type="range" min="0" max="3680" step="1" value="800">
+      <div class="overview" aria-hidden="true">
+        <div class="mounted-range"></div>
+        <div class="visible-range"></div>
+      </div>
+    </div>
+    <div class="legend">
+      <span><i class="swatch mounted"></i> Mounted range in normal flow</span>
+      <span><i class="swatch viewport-frame"></i> Viewport (320px)</span>
+      <span><i class="swatch blank"></i> Unrendered space</span>
+    </div>
+    <div class="range-summary">
+      <span>Expected visible rows <strong id="expected"></strong></span>
+      <span>Mounted rows <strong id="mounted"></strong></span>
+      <span>Mounted height <strong id="mounted-height"></strong></span>
+      <span>Inverse inset <strong id="inset"></strong></span>
+    </div>
+    <div class="actions">
+      <button id="above" type="button">Scroll before mounted range</button>
+      <button id="middle" type="button">Scroll within mounted range</button>
+      <button id="below" type="button">Scroll past mounted range</button>
+    </div>
+  </div>
+
+  <main class="panes">
+    <section class="pane plain">
+      <h2>No sticky</h2>
+      <code class="css-rule">position: relative;</code>
+      <div class="viewport" tabindex="0" aria-label="Scroll list without sticky positioning">
+        <div class="track"><div class="spacer"></div><div class="rows"></div></div>
+      </div>
+      <div class="status">
+        <strong class="behavior"></strong>
+        <div class="numbers">Top: <span class="top"></span> · Bottom: <span class="bottom"></span></div>
+        <div class="numbers">CSS shift: <span class="shift"></span></div>
+      </div>
+    </section>
+    <section class="pane ordinary">
+      <h2>Ordinary sticky</h2>
+      <code class="css-rule">position: sticky;
+top: 0;</code>
+      <div class="viewport" tabindex="0" aria-label="Scroll list with ordinary sticky positioning">
+        <div class="track"><div class="spacer"></div><div class="rows"></div></div>
+      </div>
+      <div class="status">
+        <strong class="behavior"></strong>
+        <div class="numbers">Top: <span class="top"></span> · Bottom: <span class="bottom"></span></div>
+        <div class="numbers">CSS shift: <span class="shift"></span></div>
+      </div>
+    </section>
+    <section class="pane inverse">
+      <h2>Inverse sticky</h2>
+      <code class="css-rule">position: sticky;
+top: <span id="top-rule"></span>;
+bottom: <span id="bottom-rule"></span>;</code>
+      <div class="viewport" tabindex="0" aria-label="Scroll list with inverse sticky positioning">
+        <div class="track"><div class="spacer"></div><div class="rows"></div></div>
+      </div>
+      <div class="status">
+        <strong class="behavior"></strong>
+        <div class="numbers">Top: <span class="top"></span> · Bottom: <span class="bottom"></span></div>
+        <div class="numbers">CSS shift: <span class="shift"></span></div>
+      </div>
+    </section>
+  </main>
+
+  <p class="explanation">Top and bottom are measured in viewport coordinates (0px to 320px). CSS shift is the displacement from normal flow. Unfreeze rendering to simulate a virtualizer that updates its mounted rows every 250ms.</p>
+
+  <script>
+    const ROW_HEIGHT = 40;
+    const ROW_COUNT = 100;
+    const VIEWPORT_HEIGHT = 320;
+    const VISIBLE_ROWS = VIEWPORT_HEIGHT / ROW_HEIGHT;
+    const OVERSCAN_ROWS = 2;
+    const TRACK_HEIGHT = ROW_COUNT * ROW_HEIGHT;
+    const MAX_SCROLL = TRACK_HEIGHT - VIEWPORT_HEIGHT;
+    const panes = [...document.querySelectorAll('.pane')].map(element => ({
+      viewport: element.querySelector('.viewport'),
+      track: element.querySelector('.track'),
+      spacer: element.querySelector('.spacer'),
+      rows: element.querySelector('.rows'),
+      behavior: element.querySelector('.behavior'),
+      top: element.querySelector('.top'),
+      bottom: element.querySelector('.bottom'),
+      shift: element.querySelector('.shift'),
+    }));
+    const slider = document.getElementById('scroll-position');
+    const freeze = document.getElementById('freeze');
+    let scrollTop = 800;
+    let start = 0;
+    let end = 0;
+    let timer = null;
+
+    for (const pane of panes) {
+      pane.viewport.style.height = VIEWPORT_HEIGHT + 'px';
+      pane.track.style.height = TRACK_HEIGHT + 'px';
+    }
+    slider.max = MAX_SCROLL;
+
+    function mountRows() {
+      const firstVisible = Math.min(Math.floor(scrollTop / ROW_HEIGHT), ROW_COUNT - VISIBLE_ROWS);
+      start = Math.max(0, firstVisible - OVERSCAN_ROWS);
+      end = Math.min(ROW_COUNT, firstVisible + VISIBLE_ROWS + 1 + OVERSCAN_ROWS);
+      const mountedHeight = (end - start) * ROW_HEIGHT;
+      const inset = Math.min(0, VIEWPORT_HEIGHT - mountedHeight);
+
+      for (const pane of panes) {
+        pane.spacer.style.height = start * ROW_HEIGHT + 'px';
+        pane.rows.style.setProperty('--inset', inset + 'px');
+        pane.rows.replaceChildren();
+        for (let index = start; index < end; index++) {
+          const row = document.createElement('div');
+          row.className = 'row';
+          row.style.height = ROW_HEIGHT + 'px';
+          row.textContent = 'Row ' + index;
+          if (index === start || index === end - 1) {
+            const edge = document.createElement('span');
+            edge.className = 'edge';
+            edge.textContent = index === start ? 'first mounted' : 'last mounted';
+            row.appendChild(edge);
+          }
+          pane.rows.appendChild(row);
+        }
+      }
+
+      document.getElementById('mounted').textContent = start + '–' + (end - 1);
+      document.getElementById('mounted-height').textContent = mountedHeight + 'px';
+      document.getElementById('inset').textContent = inset + 'px';
+      document.getElementById('top-rule').textContent = inset + 'px';
+      document.getElementById('bottom-rule').textContent = inset + 'px';
+      const mountedRange = document.querySelector('.mounted-range');
+      mountedRange.style.left = (start * ROW_HEIGHT / TRACK_HEIGHT * 100) + '%';
+      mountedRange.style.width = (mountedHeight / TRACK_HEIGHT * 100) + '%';
+      updateReadouts();
+    }
+
+    function updateReadouts() {
+      document.getElementById('scroll-value').textContent = scrollTop + 'px';
+      document.getElementById('expected').textContent =
+        Math.floor(scrollTop / ROW_HEIGHT) + '–' + (Math.ceil((scrollTop + VIEWPORT_HEIGHT) / ROW_HEIGHT) - 1);
+      const visibleRange = document.querySelector('.visible-range');
+      visibleRange.style.left = (scrollTop / TRACK_HEIGHT * 100) + '%';
+      visibleRange.style.width = (VIEWPORT_HEIGHT / TRACK_HEIGHT * 100) + '%';
+
+      for (const pane of panes) {
+        const viewportTop = pane.viewport.getBoundingClientRect().top + pane.viewport.clientTop;
+        const bounds = pane.rows.getBoundingClientRect();
+        const top = Math.round(bounds.top - viewportTop);
+        const bottom = Math.round(bounds.bottom - viewportTop);
+        const shift = top - (start * ROW_HEIGHT - scrollTop);
+        const blank = Math.min(VIEWPORT_HEIGHT, Math.max(0, top) + Math.max(0, VIEWPORT_HEIGHT - bottom));
+        pane.top.textContent = top + 'px';
+        pane.bottom.textContent = bottom + 'px';
+        pane.shift.textContent = (shift > 0 ? '+' : '') + shift + 'px';
+        pane.behavior.dataset.blank = String(blank > 0);
+        pane.behavior.dataset.stuck = String(shift !== 0);
+
+        if (blank > 0) {
+          pane.behavior.textContent = blank + 'px of empty space';
+        } else if (shift > 0) {
+          pane.behavior.textContent = 'Stuck by top inset';
+        } else if (shift < 0) {
+          pane.behavior.textContent = 'Stuck by bottom inset';
+        } else {
+          pane.behavior.textContent = 'Scrolling naturally';
+        }
+      }
+    }
+
+    function scheduleRender() {
+      if (freeze.checked || timer !== null) return;
+      timer = setTimeout(() => {
+        timer = null;
+        mountRows();
+      }, 250);
+    }
+
+    function moveTo(value) {
+      const next = Math.max(0, Math.min(MAX_SCROLL, Math.round(value)));
+      scrollTop = next;
+      slider.value = next;
+      for (const pane of panes) {
+        if (pane.viewport.scrollTop !== next) pane.viewport.scrollTop = next;
+      }
+      updateReadouts();
+      scheduleRender();
+    }
+
+    for (const pane of panes) {
+      pane.viewport.addEventListener('scroll', () => {
+        if (pane.viewport.scrollTop !== scrollTop) moveTo(pane.viewport.scrollTop);
+      });
+    }
+    slider.addEventListener('input', () => moveTo(slider.valueAsNumber));
+    freeze.addEventListener('change', () => {
+      clearTimeout(timer);
+      timer = null;
+      if (!freeze.checked) mountRows();
+    });
+    document.getElementById('render').addEventListener('click', mountRows);
+    document.getElementById('above').addEventListener('click', () => moveTo(start * ROW_HEIGHT - 160));
+    document.getElementById('middle').addEventListener('click', () =>
+      moveTo((start * ROW_HEIGHT + end * ROW_HEIGHT - VIEWPORT_HEIGHT) / 2));
+    document.getElementById('below').addEventListener('click', () => moveTo(end * ROW_HEIGHT - VIEWPORT_HEIGHT + 160));
+
+    moveTo(scrollTop);
+    mountRows();
+  </script>
+</body>
+</html>
